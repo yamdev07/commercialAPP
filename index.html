@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>AnyxTech - Gestion Commerciaux (Prototype)</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <div id="app" class="p-6 max-w-6xl mx-auto">
+    <header class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold">AnyxTech — Gestion Commerciaux (Prototype)</h1>
+      <div>
+        <button @click="logout" v-if="user" class="px-3 py-1 bg-red-500 text-white rounded">Logout</button>
+      </div>
+    </header>
+
+    <div v-if="!user" class="max-w-md mx-auto bg-white p-6 rounded shadow">
+      <h2 class="font-semibold mb-4">Connexion</h2>
+      <label class="block mb-2">Email<input v-model="loginEmail" class="w-full border p-2 rounded" /></label>
+      <label class="block mb-4">Mot de passe<input v-model="loginPass" type="password" class="w-full border p-2 rounded" /></label>
+      <div class="flex gap-2">
+        <button @click="login('admin')" class="px-4 py-2 bg-blue-600 text-white rounded">Se connecter (Admin)</button>
+        <button @click="login('commercial')" class="px-4 py-2 bg-green-600 text-white rounded">Se connecter (Commercial)</button>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <!-- Sidebar -->
+      <aside class="md:col-span-1 bg-white p-4 rounded shadow">
+        <div class="mb-4">
+          <div class="font-semibold">{{ user.name }}</div>
+          <div class="text-sm text-slate-500">{{ user.role }}</div>
+        </div>
+        <nav class="flex flex-col gap-2">
+          <button @click="view='dashboard'" :class="btnClass('dashboard')">Dashboard</button>
+          <button @click="view='commerciaux'" :class="btnClass('commerciaux')">Commerciaux</button>
+          <button @click="view='clients'" :class="btnClass('clients')">Clients</button>
+          <button @click="view='visites'" :class="btnClass('visites')">Visites / RDV</button>
+          <button @click="view='ventes'" :class="btnClass('ventes')">Opportunités / Ventes</button>
+          <button v-if="isAdmin" @click="view='reports'" :class="btnClass('reports')">Rapports</button>
+        </nav>
+      </aside>
+
+      <!-- Main -->
+      <main class="md:col-span-3">
+        <section v-if="view==='dashboard'" class="bg-white p-4 rounded shadow mb-4">
+          <h2 class="font-semibold mb-4">Dashboard</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 border rounded">
+              <div class="text-sm text-slate-500">Total Ventes</div>
+              <div class="text-xl font-bold">{{ totalVentes }} FCFA</div>
+            </div>
+            <div class="p-4 border rounded">
+              <div class="text-sm text-slate-500">Opportunités</div>
+              <div class="text-xl font-bold">{{ ventes.length }}</div>
+            </div>
+            <div class="p-4 border rounded">
+              <div class="text-sm text-slate-500">Commerciaux</div>
+              <div class="text-xl font-bold">{{ commerciaux.length }}</div>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="view==='commerciaux'" class="bg-white p-4 rounded shadow mb-4">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="font-semibold">Commerciaux</h2>
+            <button @click="openAdd('commercial')" class="px-3 py-1 bg-blue-600 text-white rounded">Nouveau</button>
+          </div>
+          <table class="w-full text-left">
+            <thead><tr class="text-sm text-slate-500"><th>Nom</th><th>Email</th><th>Objectif</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="c in commerciaux" :key="c.id" class="border-t">
+                <td class="py-2">{{ c.name }}</td>
+                <td class="py-2">{{ c.email }}</td>
+                <td class="py-2">{{ c.objective }} FCFA</td>
+                <td class="py-2 text-right">
+                  <button @click="editCommercial(c)" class="px-2 py-1 text-sm border rounded">Edit</button>
+                  <button @click="deleteCommercial(c.id)" class="px-2 py-1 text-sm border rounded ml-2">Suppr</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section v-if="view==='clients'" class="bg-white p-4 rounded shadow mb-4">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="font-semibold">Clients</h2>
+            <button @click="openAdd('client')" class="px-3 py-1 bg-blue-600 text-white rounded">Nouveau</button>
+          </div>
+          <div>
+            <input v-model="clientSearch" placeholder="Rechercher client..." class="w-full mb-3 p-2 border rounded" />
+            <ul>
+              <li v-for="cl in filteredClients" :key="cl.id" class="p-2 border-b flex justify-between">
+                <div>
+                  <div class="font-medium">{{ cl.name }}</div>
+                  <div class="text-sm text-slate-500">{{ cl.phone }} — {{ cl.city }}</div>
+                </div>
+                <div class="text-right">
+                  <button @click="openClient(cl)" class="px-2 py-1 border rounded">Voir</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section v-if="view==='visites'" class="bg-white p-4 rounded shadow mb-4">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="font-semibold">Visites / RDV</h2>
+            <button @click="openAdd('visit')" class="px-3 py-1 bg-blue-600 text-white rounded">Nouveau RDV</button>
+          </div>
+          <ul>
+            <li v-for="v in visites" :key="v.id" class="p-3 border-b flex justify-between">
+              <div>
+                <div class="font-medium">{{ v.title }} — {{ v.clientName }}</div>
+                <div class="text-sm text-slate-500">{{ v.date }} — {{ v.status }}</div>
+              </div>
+              <div>
+                <button @click="toggleVisitStatus(v)" class="px-2 py-1 border rounded">Toggle</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="view==='ventes'" class="bg-white p-4 rounded shadow mb-4">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="font-semibold">Opportunités / Ventes</h2>
+            <button @click="openAdd('vente')" class="px-3 py-1 bg-blue-600 text-white rounded">Nouvelle</button>
+          </div>
+          <table class="w-full text-left">
+            <thead><tr class="text-sm text-slate-500"><th>Titre</th><th>Client</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="s in ventes" :key="s.id" class="border-t">
+                <td class="py-2">{{ s.title }}</td>
+                <td class="py-2">{{ s.clientName }}</td>
+                <td class="py-2">{{ s.amount }} FCFA</td>
+                <td class="py-2">{{ s.status }}</td>
+                <td class="py-2 text-right">
+                  <button @click="markWon(s.id)" class="px-2 py-1 border rounded">Gagné</button>
+                  <button @click="deleteVente(s.id)" class="px-2 py-1 border rounded ml-2">Suppr</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section v-if="view==='reports'" class="bg-white p-4 rounded shadow mb-4">
+          <h2 class="font-semibold mb-4">Rapports</h2>
+          <div>
+            <button @click="exportCSV" class="px-3 py-1 bg-indigo-600 text-white rounded">Exporter ventes CSV</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal -->
+    <div v-if="modal" class="fixed inset-0 flex items-center justify-center bg-black/40">
+      <div class="bg-white p-4 rounded shadow w-full max-w-lg">
+        <h3 class="font-semibold mb-3">{{ modal.title }}</h3>
+        <div v-html="modal.body"></div>
+        <div class="mt-4 text-right">
+          <button @click="closeModal" class="px-3 py-1 border rounded">Annuler</button>
+          <button v-if="modal.action" @click="modal.action()" class="px-3 py-1 bg-blue-600 text-white rounded ml-2">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
